@@ -15,8 +15,8 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.marketlink.R;
 import com.marketlink.adapters.ProductAdapter;
 import com.marketlink.models.Producto;
@@ -37,11 +37,13 @@ public class ProductCatalogFragment extends Fragment {
 
     private RecyclerView rvProducts;
     private ProductAdapter productAdapter;
-    private FloatingActionButton fabAddProduct;
     private MaterialButton btnAddProductToolbar;
+    private MaterialButton btnSelectProfile;
+    private android.widget.LinearLayout llEmptySelectProfile;
     private ProgressBar progressBar;
     private String tipoUsuario;
     private List<Producto> productos = new ArrayList<>();
+    private List<PerfilComercial> perfilesComerciales = new ArrayList<>();
 
     public ProductCatalogFragment() {
         // Required empty public constructor
@@ -72,15 +74,14 @@ public class ProductCatalogFragment extends Fragment {
         android.util.Log.d("ProductCatalog", "Categoría ID: " + categoriaId);
 
         rvProducts = view.findViewById(R.id.rv_products);
-        fabAddProduct = view.findViewById(R.id.fab_add_product);
         btnAddProductToolbar = view.findViewById(R.id.btn_add_product_toolbar);
+        btnSelectProfile = view.findViewById(R.id.btn_select_profile);
+        llEmptySelectProfile = view.findViewById(R.id.ll_empty_select_profile);
         progressBar = view.findViewById(R.id.progress_bar);
         
-        android.util.Log.d("ProductCatalog", "FAB encontrado: " + (fabAddProduct != null));
-        if (fabAddProduct != null) {
-            android.util.Log.d("ProductCatalog", "FAB visibility: " + fabAddProduct.getVisibility());
-            android.util.Log.d("ProductCatalog", "FAB clickable: " + fabAddProduct.isClickable());
-            android.util.Log.d("ProductCatalog", "FAB enabled: " + fabAddProduct.isEnabled());
+        // Configurar botón de seleccionar perfil
+        if (btnSelectProfile != null) {
+            btnSelectProfile.setOnClickListener(v -> mostrarDialogoSeleccionarPerfil());
         }
 
         rvProducts.setLayoutManager(new GridLayoutManager(getContext(), 2));
@@ -135,33 +136,17 @@ public class ProductCatalogFragment extends Fragment {
         if ("Empresa".equals(tipoUsuario) || "Administrador".equals(tipoUsuario)) {
             android.util.Log.d("ProductCatalog", "Usuario es Empresa/Admin - Mostrando botón");
             
-            // Configurar botón en Toolbar (más confiable)
+            // Configurar botón en Toolbar
             if (btnAddProductToolbar != null) {
                 btnAddProductToolbar.setVisibility(View.VISIBLE);
                 btnAddProductToolbar.setOnClickListener(v -> {
                     android.util.Log.d("ProductCatalog", "=== BOTÓN TOOLBAR CLICKED ===");
-                    Toast.makeText(getContext(), "Abriendo formulario...", Toast.LENGTH_SHORT).show();
                     handleFabClick();
                 });
                 android.util.Log.d("ProductCatalog", "Botón Toolbar configurado");
             }
-            
-            // También configurar FAB por si acaso
-            if (fabAddProduct != null) {
-                fabAddProduct.setVisibility(View.VISIBLE);
-                fabAddProduct.setOnClickListener(v -> {
-                    android.util.Log.d("ProductCatalog", "=== FAB CLICKED ===");
-                    Toast.makeText(getContext(), "Abriendo formulario...", Toast.LENGTH_SHORT).show();
-                    handleFabClick();
-                });
-                fabAddProduct.bringToFront();
-                android.util.Log.d("ProductCatalog", "FAB configurado");
-            }
         } else {
-            android.util.Log.d("ProductCatalog", "Usuario NO es Empresa/Admin - Ocultando botones");
-            if (fabAddProduct != null) {
-                fabAddProduct.setVisibility(View.GONE);
-            }
+            android.util.Log.d("ProductCatalog", "Usuario NO es Empresa/Admin - Ocultando botón");
             if (btnAddProductToolbar != null) {
                 btnAddProductToolbar.setVisibility(View.GONE);
             }
@@ -231,6 +216,14 @@ public class ProductCatalogFragment extends Fragment {
     
     private void loadProductosPorPerfil(String perfilId) {
         progressBar.setVisibility(View.VISIBLE);
+        // Ocultar estado vacío
+        if (llEmptySelectProfile != null) {
+            llEmptySelectProfile.setVisibility(View.GONE);
+        }
+        if (rvProducts != null) {
+            rvProducts.setVisibility(View.VISIBLE);
+        }
+        
         ApiService apiService = ApiClient.getClient().create(ApiService.class);
         Call<List<Producto>> call = apiService.getProductosByPerfil(perfilId);
         
@@ -242,6 +235,13 @@ public class ProductCatalogFragment extends Fragment {
                 if (response.isSuccessful() && response.body() != null) {
                     productos = response.body();
                     productAdapter.updateList(productos);
+                    // Asegurar que el RecyclerView esté visible
+                    if (rvProducts != null) {
+                        rvProducts.setVisibility(View.VISIBLE);
+                    }
+                    if (llEmptySelectProfile != null) {
+                        llEmptySelectProfile.setVisibility(View.GONE);
+                    }
                 } else {
                     Toast.makeText(getContext(), "Error al cargar productos: " + response.message(), Toast.LENGTH_SHORT).show();
                 }
@@ -418,12 +418,22 @@ public class ProductCatalogFragment extends Fragment {
             
             if (perfilSeleccionadoId != null && !perfilSeleccionadoId.isEmpty()) {
                 loadProductosPorPerfil(perfilSeleccionadoId);
+                // Ocultar el estado vacío
+                if (llEmptySelectProfile != null) {
+                    llEmptySelectProfile.setVisibility(View.GONE);
+                }
             } else {
-                // Si no hay perfil seleccionado, mostrar mensaje
+                // Si no hay perfil seleccionado, mostrar botón para elegir
                 progressBar.setVisibility(View.GONE);
-                Toast.makeText(getContext(), "Selecciona un perfil comercial en tu perfil para ver productos", Toast.LENGTH_LONG).show();
                 productos = new ArrayList<>();
                 productAdapter.updateList(productos);
+                // Mostrar el estado vacío con botón
+                if (llEmptySelectProfile != null) {
+                    llEmptySelectProfile.setVisibility(View.VISIBLE);
+                }
+                if (rvProducts != null) {
+                    rvProducts.setVisibility(View.GONE);
+                }
             }
         } else {
             // Administradores ven todos los productos
@@ -558,6 +568,64 @@ public class ProductCatalogFragment extends Fragment {
                 });
             }
         }).start();
+    }
+
+    private void mostrarDialogoSeleccionarPerfil() {
+        progressBar.setVisibility(View.VISIBLE);
+        
+        ApiService apiService = ApiClient.getClient().create(ApiService.class);
+        Call<List<PerfilComercial>> call = apiService.getMisPerfiles();
+        
+        call.enqueue(new Callback<List<PerfilComercial>>() {
+            @Override
+            public void onResponse(Call<List<PerfilComercial>> call, Response<List<PerfilComercial>> response) {
+                progressBar.setVisibility(View.GONE);
+                
+                if (response.isSuccessful() && response.body() != null) {
+                    perfilesComerciales = response.body();
+                    
+                    if (perfilesComerciales.isEmpty()) {
+                        Toast.makeText(getContext(), "No tienes perfiles comerciales. Crea uno primero.", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    
+                    // Crear array de nombres de perfiles
+                    String[] nombresPerfiles = new String[perfilesComerciales.size()];
+                    for (int i = 0; i < perfilesComerciales.size(); i++) {
+                        nombresPerfiles[i] = perfilesComerciales.get(i).getNombre() != null ? 
+                            perfilesComerciales.get(i).getNombre() : "Perfil " + (i + 1);
+                    }
+                    
+                    // Mostrar diálogo de selección
+                    new MaterialAlertDialogBuilder(requireContext())
+                        .setTitle("Seleccionar Perfil Comercial")
+                        .setItems(nombresPerfiles, (dialog, which) -> {
+                            PerfilComercial perfilSeleccionado = perfilesComerciales.get(which);
+                            if (perfilSeleccionado != null && perfilSeleccionado.getId() != null) {
+                                // Guardar perfil seleccionado
+                                SharedPreferences prefs = requireActivity().getSharedPreferences("app_prefs", Context.MODE_PRIVATE);
+                                prefs.edit()
+                                    .putString("perfil_comercial_seleccionado_id", perfilSeleccionado.getId())
+                                    .putString("perfil_comercial_seleccionado_nombre", perfilSeleccionado.getNombre())
+                                    .apply();
+                                
+                                // Recargar productos
+                                loadProductosPorPerfil(perfilSeleccionado.getId());
+                            }
+                        })
+                        .setNegativeButton("Cancelar", null)
+                        .show();
+                } else {
+                    Toast.makeText(getContext(), "Error al cargar perfiles comerciales", Toast.LENGTH_SHORT).show();
+                }
+            }
+            
+            @Override
+            public void onFailure(Call<List<PerfilComercial>> call, Throwable t) {
+                progressBar.setVisibility(View.GONE);
+                Toast.makeText(getContext(), "Error de conexión: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     @Override

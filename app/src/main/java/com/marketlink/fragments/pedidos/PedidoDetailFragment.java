@@ -17,6 +17,7 @@ import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.marketlink.R;
 import com.marketlink.adapters.PedidoProductoAdapter;
@@ -46,6 +47,7 @@ public class PedidoDetailFragment extends Fragment {
     private TextView tvSubtotal;
     private TextView tvTotal;
     private Chip chipStatus;
+    private MaterialButton btnVerTracking;
     private RecyclerView rvProductos;
     private PedidoProductoAdapter productoAdapter;
 
@@ -78,6 +80,7 @@ public class PedidoDetailFragment extends Fragment {
         tvSubtotal = view.findViewById(R.id.tv_subtotal);
         tvTotal = view.findViewById(R.id.tv_total);
         chipStatus = view.findViewById(R.id.chip_status);
+        btnVerTracking = view.findViewById(R.id.btn_ver_tracking);
         rvProductos = view.findViewById(R.id.rv_productos);
 
         // Setup RecyclerView
@@ -176,18 +179,71 @@ public class PedidoDetailFragment extends Fragment {
             chipBgColor = R.color.colorWarning;
         } else if (estado.equals("Entregado")) {
             chipBgColor = R.color.colorSuccess;
-        } else if (estado.equals("En Curso") || estado.equals("En Ruta")) {
+        } else if (estado.equals("En Curso") || estado.equals("En Ruta") || estado.equals("EnCamino")) {
             chipBgColor = R.color.colorPrimary;
         } else {
             chipBgColor = R.color.colorOnSurface;
         }
         chipStatus.setChipBackgroundColorResource(chipBgColor);
+        
+        // Mostrar botón de tracking solo si el pedido está en ruta o en camino
+        if (btnVerTracking != null) {
+            boolean mostrarTracking = estado.equals("En Ruta") || estado.equals("EnCamino") || estado.equals("EnCurso");
+            btnVerTracking.setVisibility(mostrarTracking ? View.VISIBLE : View.GONE);
+            
+            if (mostrarTracking) {
+                btnVerTracking.setOnClickListener(v -> {
+                    navegarATracking();
+                });
+            }
+        }
 
         // Productos
         if (pedido.getItems() != null && !pedido.getItems().isEmpty()) {
             productoAdapter.updateList(pedido.getItems());
         } else {
             productoAdapter.updateList(new ArrayList<>());
+        }
+    }
+    
+    private void navegarATracking() {
+        if (pedido == null) return;
+        
+        Bundle args = new Bundle();
+        args.putString("pedido_id", pedido.getId());
+        args.putString("pedido_perfil_id", pedido.getPerfilComercialId());
+        
+        // Mapear estado del backend al estado de la app
+        String estadoApp = mapearEstadoABackend(pedido.getEstado());
+        args.putString("pedido_status", estadoApp);
+        
+        // Agregar coordenadas si están disponibles
+        if (pedido.getLatitudEntrega() != null && pedido.getLongitudEntrega() != null) {
+            args.putDouble("pedido_lat", pedido.getLatitudEntrega());
+            args.putDouble("pedido_lng", pedido.getLongitudEntrega());
+        }
+        
+        Navigation.findNavController(requireView())
+                .navigate(R.id.action_pedidoDetailFragment_to_trackingFragment, args);
+    }
+    
+    private String mapearEstadoABackend(String estadoBackend) {
+        if (estadoBackend == null) return "Pendiente";
+        
+        // Mapear estados del backend a estados de la app para el tracking
+        switch (estadoBackend) {
+            case "EnPreparacion":
+                return "Preparando";
+            case "Pendiente":
+                return "Pendiente";
+            case "EnCamino":
+            case "EnCurso":
+            case "En Ruta":
+                return "En Ruta";
+            case "Entregado":
+                return "Entregado";
+            default:
+                return estadoBackend;
         }
     }
 }

@@ -5,24 +5,12 @@
     android:layout_height="match_parent"
     android:background="@color/colorBackground">
 
-    <!-- Map Placeholder -->
-    <FrameLayout
-        android:id="@+id/map_container"
+    <!-- Google Maps -->
+    <fragment
+        android:id="@+id/map_fragment"
+        android:name="com.google.android.gms.maps.SupportMapFragment"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@color/colorSurface">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:text="🗺️ MapView\n(Tracking en Tiempo Real)"
-            android:textAlignment="center"
-            android:textColor="@color/colorTextSecondary"
-            android:textSize="18sp"
-            android:textStyle="bold" />
-
-    </FrameLayout>
+        android:layout_height="match_parent" />
 
     <!-- Bottom Sheet -->
     <LinearLayout

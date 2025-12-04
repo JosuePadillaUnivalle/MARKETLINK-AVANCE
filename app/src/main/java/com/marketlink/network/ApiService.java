@@ -14,6 +14,7 @@ import com.marketlink.models.Plan;
 import com.marketlink.models.Empresa;
 import com.marketlink.models.PerfilComercial;
 import com.marketlink.models.UpdateEstadoRequest;
+import com.marketlink.models.UpdateRepartidorRequest;
 import com.marketlink.models.Cliente;
 import com.marketlink.models.SuscripcionEmpresa;
 
@@ -80,6 +81,9 @@ public interface ApiService {
 
     @PUT("api/Pedidos/{id}/estado")
     Call<Pedido> updatePedidoEstado(@Path("id") String id, @Body UpdateEstadoRequest request);
+
+    @PUT("api/Pedidos/{id}/repartidor")
+    Call<Pedido> updateRepartidorPosicion(@Path("id") String id, @Body UpdateRepartidorRequest request);
 
     // Categorias
     @GET("api/Categorias")

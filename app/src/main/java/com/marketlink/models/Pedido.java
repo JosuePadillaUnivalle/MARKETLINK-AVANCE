@@ -17,6 +17,14 @@ public class Pedido {
     private String notas;
     private Date fechaCreacion;
     private Date fechaActualizacion;
+    
+    // Campos para tracking de ruta
+    private String rutaGeometry; // Polyline codificado de la ruta completa
+    private Double latitudRepartidor; // Última latitud del repartidor
+    private Double longitudRepartidor; // Última longitud del repartidor
+    private Double progresoRuta; // Progreso de la ruta (0.0 a 1.0)
+    private Date fechaInicioRuta; // Cuando empezó la ruta
+    private Integer duracionRutaSegundos; // Duración estimada de la ruta en segundos
 
     public String getId() {
         return id;
@@ -120,5 +128,53 @@ public class Pedido {
 
     public void setFechaActualizacion(Date fechaActualizacion) {
         this.fechaActualizacion = fechaActualizacion;
+    }
+
+    public String getRutaGeometry() {
+        return rutaGeometry;
+    }
+
+    public void setRutaGeometry(String rutaGeometry) {
+        this.rutaGeometry = rutaGeometry;
+    }
+
+    public Double getLatitudRepartidor() {
+        return latitudRepartidor;
+    }
+
+    public void setLatitudRepartidor(Double latitudRepartidor) {
+        this.latitudRepartidor = latitudRepartidor;
+    }
+
+    public Double getLongitudRepartidor() {
+        return longitudRepartidor;
+    }
+
+    public void setLongitudRepartidor(Double longitudRepartidor) {
+        this.longitudRepartidor = longitudRepartidor;
+    }
+
+    public Double getProgresoRuta() {
+        return progresoRuta;
+    }
+
+    public void setProgresoRuta(Double progresoRuta) {
+        this.progresoRuta = progresoRuta;
+    }
+
+    public Date getFechaInicioRuta() {
+        return fechaInicioRuta;
+    }
+
+    public void setFechaInicioRuta(Date fechaInicioRuta) {
+        this.fechaInicioRuta = fechaInicioRuta;
+    }
+
+    public Integer getDuracionRutaSegundos() {
+        return duracionRutaSegundos;
+    }
+
+    public void setDuracionRutaSegundos(Integer duracionRutaSegundos) {
+        this.duracionRutaSegundos = duracionRutaSegundos;
     }
 }

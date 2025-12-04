@@ -10,6 +10,8 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.google.android.gms.maps.model.LatLng;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -20,6 +22,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
 import com.marketlink.R;
 import com.marketlink.adapters.CartAdapter;
 import com.marketlink.models.CartItem;
@@ -43,11 +46,17 @@ public class CartFragment extends Fragment {
     private RecyclerView rvCartItems;
     private CartAdapter cartAdapter;
     private LinearLayout llEmptyCart;
-    private com.google.android.material.card.MaterialCardView cardSummary;
+    private MaterialCardView cardSummary;
+    private MaterialCardView cardLocation;
     private TextView tvTotal;
+    private TextView tvDeliveryLocation;
     private MaterialButton btnCheckout;
     private MaterialButton btnAgregarProductos;
     private List<CartItem> cartItems = new ArrayList<>();
+    
+    // Ubicación de entrega
+    private LatLng deliveryLocation;
+    private String deliveryAddress;
 
     @Override
     public View onCreateView(LayoutInflater inflater, ViewGroup container,
@@ -72,7 +81,9 @@ public class CartFragment extends Fragment {
         rvCartItems = view.findViewById(R.id.rv_cart_items);
         llEmptyCart = view.findViewById(R.id.ll_empty_cart);
         cardSummary = view.findViewById(R.id.card_summary);
+        cardLocation = view.findViewById(R.id.card_location);
         tvTotal = view.findViewById(R.id.tv_total);
+        tvDeliveryLocation = view.findViewById(R.id.tv_delivery_location);
         btnCheckout = view.findViewById(R.id.btn_checkout);
         btnAgregarProductos = view.findViewById(R.id.btn_agregar_productos);
 
@@ -92,9 +103,24 @@ public class CartFragment extends Fragment {
 
         rvCartItems.setAdapter(cartAdapter);
 
+        // Setup location selection
+        if (cardLocation != null) {
+            cardLocation.setOnClickListener(v -> {
+                android.util.Log.d("CartFragment", "Card de ubicación clickeado");
+                abrirDialogoSeleccionUbicacion();
+            });
+        } else {
+            android.util.Log.e("CartFragment", "cardLocation es null!");
+        }
+
         btnCheckout.setOnClickListener(v -> {
             if (cartItems.isEmpty()) {
                 Toast.makeText(getContext(), "El carrito está vacío", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (deliveryLocation == null) {
+                Toast.makeText(getContext(), "Por favor selecciona una ubicación de entrega", Toast.LENGTH_SHORT).show();
+                abrirDialogoSeleccionUbicacion();
                 return;
             }
             crearPedido();
@@ -166,6 +192,7 @@ public class CartFragment extends Fragment {
         // Crear un pedido por cada perfil comercial
         final int[] pedidosCreados = {0}; // Usar array para poder modificar desde clase interna
         final int totalPedidos = productosPorPerfil.size();
+        final Pedido[] ultimoPedidoCreado = {null}; // Guardar el último pedido creado para navegar
         
         for (java.util.Map.Entry<String, List<CartItem>> entry : productosPorPerfil.entrySet()) {
             String perfilId = entry.getKey();
@@ -174,6 +201,15 @@ public class CartFragment extends Fragment {
             Pedido pedido = new Pedido();
             pedido.setPerfilComercialId(perfilId);
             pedido.setEstado("Pendiente");
+            
+            // Agregar ubicación de entrega
+            if (deliveryLocation != null) {
+                pedido.setLatitudEntrega(deliveryLocation.latitude);
+                pedido.setLongitudEntrega(deliveryLocation.longitude);
+                if (deliveryAddress != null) {
+                    pedido.setDireccionEntrega(deliveryAddress);
+                }
+            }
             
             // Crear items del pedido
             List<PedidoItem> pedidoItems = new ArrayList<>();
@@ -203,12 +239,76 @@ public class CartFragment extends Fragment {
                 @Override
                 public void onResponse(Call<Pedido> call, Response<Pedido> response) {
                     if (response.isSuccessful()) {
+                        Pedido pedidoCreado = response.body();
+                        if (pedidoCreado != null) {
+                            ultimoPedidoCreado[0] = pedidoCreado; // Guardar el último pedido
+                        }
                         pedidosCreados[0]++;
+                        
+                        // Solo navegar cuando todos los pedidos estén creados
                         if (pedidosCreados[0] >= totalPedidos) {
-                            // Todos los pedidos creados
-                            CartManager.getInstance().clear();
-                            Toast.makeText(getContext(), "Pedido(s) creado(s) exitosamente", Toast.LENGTH_SHORT).show();
-                            Navigation.findNavController(requireView()).navigateUp();
+                            // Ejecutar en el hilo principal
+                            if (getActivity() != null) {
+                                getActivity().runOnUiThread(() -> {
+                                    // Todos los pedidos creados
+                                    CartManager.getInstance().clear();
+                                    
+                                    // Verificar que el fragment esté adjunto antes de navegar
+                                    if (!isAdded() || getActivity() == null || getView() == null) {
+                                        return;
+                                    }
+                                    
+                                    Toast.makeText(getContext(), "Pedido(s) creado(s) exitosamente", Toast.LENGTH_SHORT).show();
+                                    
+                                    // Navegar al tracking del último pedido creado
+                                    if (ultimoPedidoCreado[0] != null) {
+                                        try {
+                                            Bundle args = new Bundle();
+                                            args.putString("pedido_id", ultimoPedidoCreado[0].getId());
+                                            args.putString("pedido_perfil_id", ultimoPedidoCreado[0].getPerfilComercialId());
+                                            args.putString("pedido_status", "Preparando"); // Estado inicial para simulación
+                                            // Pasar ubicación si está disponible
+                                            if (deliveryLocation != null) {
+                                                args.putDouble("pedido_lat", deliveryLocation.latitude);
+                                                args.putDouble("pedido_lng", deliveryLocation.longitude);
+                                            }
+                                            
+                                            // Verificar que estamos en el fragment correcto antes de navegar
+                                            View view = getView();
+                                            if (view != null) {
+                                                androidx.navigation.NavController navController = Navigation.findNavController(view);
+                                                // Verificar que la acción existe desde el destino actual
+                                                if (navController.getCurrentDestination() != null && 
+                                                    navController.getCurrentDestination().getId() == R.id.cartFragment) {
+                                                    navController.navigate(R.id.action_cartFragment_to_trackingFragment, args);
+                                                } else {
+                                                    android.util.Log.w("CartFragment", "No se puede navegar: destino actual no es cartFragment");
+                                                    navController.navigateUp();
+                                                }
+                                            }
+                                        } catch (Exception e) {
+                                            android.util.Log.e("CartFragment", "Error al navegar al tracking: " + e.getMessage(), e);
+                                            // Si falla la navegación, solo volver atrás
+                                            if (isAdded() && getView() != null) {
+                                                try {
+                                                    Navigation.findNavController(requireView()).navigateUp();
+                                                } catch (Exception ex) {
+                                                    android.util.Log.e("CartFragment", "Error al volver atrás: " + ex.getMessage());
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        // Si no hay pedido creado, volver atrás
+                                        if (isAdded() && getView() != null) {
+                                            try {
+                                                Navigation.findNavController(requireView()).navigateUp();
+                                            } catch (Exception e) {
+                                                android.util.Log.e("CartFragment", "Error al volver atrás: " + e.getMessage());
+                                            }
+                                        }
+                                    }
+                                });
+                            }
                         }
                     } else {
                         String errorMessage = "Error al crear pedido";
@@ -238,6 +338,30 @@ public class CartFragment extends Fragment {
                     Toast.makeText(getContext(), "Error de conexión: " + t.getMessage(), Toast.LENGTH_SHORT).show();
                 }
             });
+        }
+    }
+    
+    private void abrirDialogoSeleccionUbicacion() {
+        if (getActivity() == null || !isAdded()) {
+            return;
+        }
+        
+        try {
+            SelectLocationDialogFragment dialog = SelectLocationDialogFragment.newInstance();
+            dialog.setOnLocationSelectedListener(new SelectLocationDialogFragment.OnLocationSelectedListener() {
+                @Override
+                public void onLocationSelected(LatLng location, String address) {
+                    deliveryLocation = location;
+                    deliveryAddress = address;
+                    if (tvDeliveryLocation != null) {
+                        tvDeliveryLocation.setText(address);
+                    }
+                }
+            });
+            dialog.show(requireActivity().getSupportFragmentManager(), "SelectLocationDialog");
+        } catch (Exception e) {
+            Toast.makeText(getContext(), "Error al abrir el mapa: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            android.util.Log.e("CartFragment", "Error al abrir diálogo de ubicación", e);
         }
     }
 }

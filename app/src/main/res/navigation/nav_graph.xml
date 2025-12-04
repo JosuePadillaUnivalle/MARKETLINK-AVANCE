@@ -135,7 +135,11 @@
         android:id="@+id/pedidoDetailFragment"
         android:name="com.marketlink.fragments.pedidos.PedidoDetailFragment"
         android:label="Detalle del Pedido"
-        tools:layout="@layout/fragment_pedido_detail" />
+        tools:layout="@layout/fragment_pedido_detail">
+        <action
+            android:id="@+id/action_pedidoDetailFragment_to_trackingFragment"
+            app:destination="@id/trackingFragment" />
+    </fragment>
 
     <fragment
         android:id="@+id/productCatalogFragment"
@@ -170,6 +174,9 @@
         <action
             android:id="@+id/action_cartFragment_to_homeFragment"
             app:destination="@id/homeFragment" />
+        <action
+            android:id="@+id/action_cartFragment_to_trackingFragment"
+            app:destination="@id/trackingFragment" />
     </fragment>
 
     <fragment

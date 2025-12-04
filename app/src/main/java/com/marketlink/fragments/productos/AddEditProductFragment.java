@@ -1,13 +1,23 @@
 package com.marketlink.fragments.productos;
 
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.Toast;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -20,6 +30,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.MaterialAutoCompleteTextView;
 import com.google.android.material.checkbox.MaterialCheckBox;
+import com.bumptech.glide.Glide;
 import com.marketlink.R;
 import com.marketlink.models.Producto;
 import com.marketlink.models.PerfilComercial;
@@ -46,7 +57,12 @@ public class AddEditProductFragment extends Fragment {
     private MaterialAutoCompleteTextView actvSubcategoria;
     private MaterialCheckBox cbDisponible;
     private MaterialButton btnGuardar;
+    private MaterialButton btnSelectImageFile;
+    private MaterialButton btnRemoveImage;
+    private ImageView ivPreviewImage;
     private ProgressBar progressBar;
+    private Uri selectedImageUri;
+    private ActivityResultLauncher<Intent> imagePickerLauncher;
     private String productoId;
     private String perfilComercialId;
     private String categoriaId;
@@ -111,7 +127,46 @@ public class AddEditProductFragment extends Fragment {
         actvSubcategoria = view.findViewById(R.id.actv_subcategoria);
         cbDisponible = view.findViewById(R.id.cb_disponible);
         btnGuardar = view.findViewById(R.id.btn_guardar);
+        btnSelectImageFile = view.findViewById(R.id.btn_select_image_file);
+        btnRemoveImage = view.findViewById(R.id.btn_remove_image);
+        ivPreviewImage = view.findViewById(R.id.iv_preview_image);
         progressBar = view.findViewById(R.id.progress_bar);
+        
+        // Configurar selector de imagen
+        imagePickerLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                if (result.getResultCode() == android.app.Activity.RESULT_OK && result.getData() != null) {
+                    selectedImageUri = result.getData().getData();
+                    if (selectedImageUri != null) {
+                        mostrarVistaPreviaImagen(selectedImageUri);
+                        // Limpiar URL si hay imagen seleccionada
+                        etImagenUrl.setText("");
+                    }
+                }
+            }
+        );
+        
+        // Configurar botón de seleccionar imagen
+        if (btnSelectImageFile != null) {
+            btnSelectImageFile.setOnClickListener(v -> abrirSelectorImagen());
+        }
+        
+        // Configurar botón de eliminar imagen
+        if (btnRemoveImage != null) {
+            btnRemoveImage.setOnClickListener(v -> eliminarImagen());
+        }
+        
+        // Listener para URL de imagen
+        if (etImagenUrl != null) {
+            etImagenUrl.setOnFocusChangeListener((v, hasFocus) -> {
+                if (hasFocus && selectedImageUri != null) {
+                    // Si hay imagen seleccionada y se empieza a escribir URL, limpiar imagen
+                    selectedImageUri = null;
+                    ocultarVistaPrevia();
+                }
+            });
+        }
 
         // Cargar categorías y perfiles comerciales
         loadCategorias();
@@ -304,6 +359,24 @@ public class AddEditProductFragment extends Fragment {
                         cbDisponible.setChecked(producto.getDisponible());
                     }
                     
+                    // Cargar imagen si existe
+                    if (producto.getImagenUrl() != null && !producto.getImagenUrl().isEmpty()) {
+                        etImagenUrl.setText(producto.getImagenUrl());
+                        // Mostrar imagen en vista previa usando Glide
+                        if (ivPreviewImage != null) {
+                            Glide.with(requireContext())
+                                .load(producto.getImagenUrl())
+                                .placeholder(R.drawable.bg_product_placeholder)
+                                .error(R.drawable.bg_product_placeholder)
+                                .centerCrop()
+                                .into(ivPreviewImage);
+                            ivPreviewImage.setVisibility(View.VISIBLE);
+                            if (btnRemoveImage != null) {
+                                btnRemoveImage.setVisibility(View.VISIBLE);
+                            }
+                        }
+                    }
+                    
                     // Seleccionar categoría y subcategoría si existen
                     if (categoriaId != null) {
                         Categoria cat = categorias.stream()
@@ -406,7 +479,21 @@ public class AddEditProductFragment extends Fragment {
         producto.setDescripcion(etDescripcion.getText().toString().trim());
         producto.setPrecio(Double.parseDouble(etPrecio.getText().toString().trim()));
         producto.setStock(Integer.parseInt(etStock.getText().toString().trim()));
-        producto.setImagenUrl(etImagenUrl.getText().toString().trim());
+        
+        // Manejar imagen: priorizar archivo seleccionado, luego URL
+        if (selectedImageUri != null) {
+            // Convertir imagen a base64 para enviar al backend
+            String imagenBase64 = convertirImagenABase64(selectedImageUri);
+            if (imagenBase64 != null && !imagenBase64.isEmpty()) {
+                // Si el backend acepta base64, usar esto, sino usar data URI
+                producto.setImagenUrl("data:image/jpeg;base64," + imagenBase64);
+            }
+        } else {
+            // Usar URL si no hay archivo seleccionado
+            String urlImagen = etImagenUrl.getText().toString().trim();
+            producto.setImagenUrl(urlImagen.isEmpty() ? null : urlImagen);
+        }
+        
         producto.setPerfilComercialId(perfilComercialId);
         producto.setCategoriaId(categoriaId);
         producto.setSubcategoriaId(subcategoriaId);
@@ -462,6 +549,81 @@ public class AddEditProductFragment extends Fragment {
                 Toast.makeText(getContext(), "Error de conexión: " + t.getMessage(), Toast.LENGTH_SHORT).show();
             }
         });
+    }
+    
+    private void abrirSelectorImagen() {
+        Intent intent = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+        intent.setType("image/*");
+        imagePickerLauncher.launch(intent);
+    }
+    
+    private void mostrarVistaPreviaImagen(Uri imageUri) {
+        try {
+            InputStream inputStream = requireContext().getContentResolver().openInputStream(imageUri);
+            Bitmap bitmap = BitmapFactory.decodeStream(inputStream);
+            if (bitmap != null) {
+                ivPreviewImage.setImageBitmap(bitmap);
+                ivPreviewImage.setVisibility(View.VISIBLE);
+                btnRemoveImage.setVisibility(View.VISIBLE);
+                if (inputStream != null) {
+                    inputStream.close();
+                }
+            }
+        } catch (Exception e) {
+            android.util.Log.e("AddEditProduct", "Error al mostrar vista previa: " + e.getMessage());
+            Toast.makeText(getContext(), "Error al cargar la imagen", Toast.LENGTH_SHORT).show();
+        }
+    }
+    
+    private void eliminarImagen() {
+        selectedImageUri = null;
+        ocultarVistaPrevia();
+        etImagenUrl.setText("");
+    }
+    
+    private void ocultarVistaPrevia() {
+        if (ivPreviewImage != null) {
+            ivPreviewImage.setVisibility(View.GONE);
+        }
+        if (btnRemoveImage != null) {
+            btnRemoveImage.setVisibility(View.GONE);
+        }
+    }
+    
+    private String convertirImagenABase64(Uri imageUri) {
+        try {
+            InputStream inputStream = requireContext().getContentResolver().openInputStream(imageUri);
+            Bitmap bitmap = BitmapFactory.decodeStream(inputStream);
+            
+            if (bitmap != null) {
+                // Redimensionar imagen si es muy grande (máximo 800px de ancho)
+                int maxWidth = 800;
+                if (bitmap.getWidth() > maxWidth) {
+                    float scale = (float) maxWidth / bitmap.getWidth();
+                    int newHeight = (int) (bitmap.getHeight() * scale);
+                    bitmap = Bitmap.createScaledBitmap(bitmap, maxWidth, newHeight, true);
+                }
+                
+                // Comprimir a JPEG con calidad 85%
+                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 85, outputStream);
+                byte[] imageBytes = outputStream.toByteArray();
+                
+                // Convertir a Base64
+                String base64 = android.util.Base64.encodeToString(imageBytes, android.util.Base64.NO_WRAP);
+                
+                if (inputStream != null) {
+                    inputStream.close();
+                }
+                outputStream.close();
+                
+                return base64;
+            }
+        } catch (Exception e) {
+            android.util.Log.e("AddEditProduct", "Error al convertir imagen a Base64: " + e.getMessage());
+            Toast.makeText(getContext(), "Error al procesar la imagen", Toast.LENGTH_SHORT).show();
+        }
+        return null;
     }
 }
 

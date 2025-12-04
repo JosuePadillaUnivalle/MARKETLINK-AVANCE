@@ -206,8 +206,16 @@ public class PlanesYPerfilesFragment extends Fragment {
 
     private void actualizarUI() {
         if (planActual != null && suscripcionActual != null) {
-            tvPlanActual.setText(planActual.getNombre());
-            tvLimitePerfiles.setText(String.valueOf(planActual.getMaxPerfilesComerciales()));
+            // Mapear "string" a "Plan Gratuito"
+            String nombrePlan = planActual.getNombre();
+            if (nombrePlan != null && (nombrePlan.equals("string") || nombrePlan.equalsIgnoreCase("string"))) {
+                nombrePlan = "Plan Gratuito";
+            }
+            tvPlanActual.setText(nombrePlan != null ? nombrePlan : "Sin nombre");
+            
+            // Calcular límites según el precio si no vienen del backend
+            int maxPerfiles = calcularMaxPerfiles(planActual.getPrecio(), planActual.getMaxPerfilesComerciales());
+            tvLimitePerfiles.setText(String.valueOf(maxPerfiles));
             tvPerfilesUsados.setText(String.valueOf(perfilesExistentes.size()));
             
             SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
@@ -217,6 +225,33 @@ public class PlanesYPerfilesFragment extends Fragment {
                 progressBar.setVisibility(View.GONE);
             }
         }
+    }
+    
+    private int calcularMaxPerfiles(Double precio, Integer maxPerfilesBackend) {
+        // Calcular según el precio - valores progresivos y lógicos
+        int maxPerfilesCalculado;
+        
+        if (precio == null || precio == 0.0) {
+            maxPerfilesCalculado = 1; // Plan Gratuito: 1 perfil comercial (mínimo)
+        } else if (precio > 0 && precio <= 99) {
+            maxPerfilesCalculado = 2; // Plan Básico: 2 perfiles comerciales
+        } else if (precio > 99 && precio <= 199) {
+            maxPerfilesCalculado = 3; // Plan Intermedio: 3 perfiles comerciales
+        } else if (precio > 199 && precio <= 299) {
+            maxPerfilesCalculado = 5; // Plan Premium: 5 perfiles comerciales
+        } else if (precio > 299 && precio <= 499) {
+            maxPerfilesCalculado = 8; // Plan Avanzado: 8 perfiles comerciales
+        } else {
+            maxPerfilesCalculado = 10; // Plan Enterprise: 10 perfiles comerciales
+        }
+        
+        // Si el backend tiene un valor válido, validar que sea lógico (no menor que el calculado)
+        if (maxPerfilesBackend != null && maxPerfilesBackend > 0) {
+            // Solo usar el valor del backend si es mayor o igual al calculado (para mantener progresión)
+            return Math.max(maxPerfilesBackend, maxPerfilesCalculado);
+        }
+        
+        return maxPerfilesCalculado;
     }
 
     private void mostrarPerfiles() {
@@ -277,11 +312,23 @@ public class PlanesYPerfilesFragment extends Fragment {
         rvPlanesDialog.setLayoutManager(new LinearLayoutManager(getContext()));
         rvPlanesDialog.setAdapter(adapter);
         
-        new MaterialAlertDialogBuilder(requireContext())
+        AlertDialog dialog = new MaterialAlertDialogBuilder(requireContext())
             .setTitle("Seleccionar Plan")
             .setView(dialogView)
             .setNegativeButton("Cancelar", null)
             .show();
+        
+        // Quitar sombra del botón cancelar
+        if (dialog != null) {
+            android.widget.Button negativeButton = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+            if (negativeButton != null) {
+                negativeButton.setElevation(0);
+                negativeButton.setStateListAnimator(null);
+                negativeButton.setBackgroundTintList(null);
+                negativeButton.setBackgroundResource(R.drawable.bg_button_cancel);
+                negativeButton.setTextColor(requireContext().getColor(R.color.colorPrimary));
+            }
+        }
     }
 
     private void cambiarPlan(String planId) {
@@ -337,14 +384,26 @@ public class PlanesYPerfilesFragment extends Fragment {
             .map(Ciudad::getNombre)
             .toArray(String[]::new);
 
-        new MaterialAlertDialogBuilder(requireContext())
+        AlertDialog dialog = new MaterialAlertDialogBuilder(requireContext())
             .setTitle("Crear Nuevo Perfil Comercial")
-            .setItems(ciudadesNombres, (dialog, which) -> {
+            .setItems(ciudadesNombres, (dialog1, which) -> {
                 Ciudad ciudadSeleccionada = ciudadesDisponiblesParaPerfil.get(which);
                 crearPerfil(ciudadSeleccionada.getId());
             })
             .setNegativeButton("Cancelar", null)
             .show();
+        
+        // Quitar sombra del botón cancelar
+        if (dialog != null) {
+            android.widget.Button negativeButton = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+            if (negativeButton != null) {
+                negativeButton.setElevation(0);
+                negativeButton.setStateListAnimator(null);
+                negativeButton.setBackgroundTintList(null);
+                negativeButton.setBackgroundResource(R.drawable.bg_button_cancel);
+                negativeButton.setTextColor(requireContext().getColor(R.color.colorPrimary));
+            }
+        }
     }
 
     private void crearPerfil(String ciudadId) {
@@ -356,10 +415,10 @@ public class PlanesYPerfilesFragment extends Fragment {
         android.widget.EditText etTelefono = dialogView.findViewById(R.id.et_telefono);
         android.widget.EditText etEmail = dialogView.findViewById(R.id.et_email);
         
-        new MaterialAlertDialogBuilder(requireContext())
+        AlertDialog dialog = new MaterialAlertDialogBuilder(requireContext())
             .setTitle("Crear Perfil Comercial")
             .setView(dialogView)
-            .setPositiveButton("Crear", (dialog, which) -> {
+            .setPositiveButton("Crear", (dialog1, which) -> {
                 PerfilComercial nuevoPerfil = new PerfilComercial();
                 nuevoPerfil.setNombre(etNombre.getText().toString());
                 nuevoPerfil.setDescripcion(etDescripcion.getText().toString());
@@ -372,7 +431,36 @@ public class PlanesYPerfilesFragment extends Fragment {
                 crearPerfilEnServidor(nuevoPerfil);
             })
             .setNegativeButton("Cancelar", null)
-            .show();
+            .create();
+        
+        dialog.show();
+        
+        // Quitar sombras y mejorar estilo de los botones
+        if (dialog != null) {
+            // Botón Cancelar
+            android.widget.Button negativeButton = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+            if (negativeButton != null) {
+                negativeButton.setElevation(0);
+                negativeButton.setStateListAnimator(null);
+                negativeButton.setBackgroundTintList(null);
+                negativeButton.setBackgroundResource(R.drawable.bg_button_cancel);
+                negativeButton.setTextColor(requireContext().getColor(R.color.colorPrimary));
+                negativeButton.setTextSize(16);
+                negativeButton.setTypeface(null, android.graphics.Typeface.BOLD);
+            }
+            
+            // Botón Crear
+            android.widget.Button positiveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            if (positiveButton != null) {
+                positiveButton.setElevation(0);
+                positiveButton.setStateListAnimator(null);
+                positiveButton.setBackgroundTintList(null);
+                positiveButton.setBackgroundResource(R.drawable.bg_button_cancel);
+                positiveButton.setTextColor(requireContext().getColor(R.color.colorPrimary));
+                positiveButton.setTextSize(16);
+                positiveButton.setTypeface(null, android.graphics.Typeface.BOLD);
+            }
+        }
     }
 
     private void crearPerfilEnServidor(PerfilComercial perfil) {
@@ -423,10 +511,10 @@ public class PlanesYPerfilesFragment extends Fragment {
         etTelefono.setText(perfil.getTelefono());
         etEmail.setText(perfil.getEmail());
         
-        new MaterialAlertDialogBuilder(requireContext())
+        AlertDialog dialog = new MaterialAlertDialogBuilder(requireContext())
             .setTitle("Editar Perfil Comercial")
             .setView(dialogView)
-            .setPositiveButton("Guardar", (dialog, which) -> {
+            .setPositiveButton("Guardar", (dialog1, which) -> {
                 perfil.setNombre(etNombre.getText().toString());
                 perfil.setDescripcion(etDescripcion.getText().toString());
                 perfil.setDireccion(etDireccion.getText().toString());
@@ -436,7 +524,36 @@ public class PlanesYPerfilesFragment extends Fragment {
                 actualizarPerfilEnServidor(perfil);
             })
             .setNegativeButton("Cancelar", null)
-            .show();
+            .create();
+        
+        dialog.show();
+        
+        // Quitar sombras y mejorar estilo de los botones
+        if (dialog != null) {
+            // Botón Cancelar
+            android.widget.Button negativeButton = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+            if (negativeButton != null) {
+                negativeButton.setElevation(0);
+                negativeButton.setStateListAnimator(null);
+                negativeButton.setBackgroundTintList(null);
+                negativeButton.setBackgroundResource(R.drawable.bg_button_cancel);
+                negativeButton.setTextColor(requireContext().getColor(R.color.colorPrimary));
+                negativeButton.setTextSize(16);
+                negativeButton.setTypeface(null, android.graphics.Typeface.BOLD);
+            }
+            
+            // Botón Guardar
+            android.widget.Button positiveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            if (positiveButton != null) {
+                positiveButton.setElevation(0);
+                positiveButton.setStateListAnimator(null);
+                positiveButton.setBackgroundTintList(null);
+                positiveButton.setBackgroundResource(R.drawable.bg_button_cancel);
+                positiveButton.setTextColor(requireContext().getColor(R.color.colorPrimary));
+                positiveButton.setTextSize(16);
+                positiveButton.setTypeface(null, android.graphics.Typeface.BOLD);
+            }
+        }
     }
 
     private void actualizarPerfilEnServidor(PerfilComercial perfil) {

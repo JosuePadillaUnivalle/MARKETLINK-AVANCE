@@ -34,11 +34,19 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="end"
+                    android:layout_marginEnd="8dp"
                     android:text="Agregar"
                     android:textColor="@color/white"
-                    android:backgroundTint="@android:color/transparent"
+                    android:textStyle="bold"
+                    android:textSize="16sp"
+                    android:backgroundTint="@color/colorAccent"
                     android:visibility="gone"
-                    style="@style/Widget.Material3.Button.TextButton" />
+                    android:elevation="0dp"
+                    android:stateListAnimator="@null"
+                    app:cornerRadius="20dp"
+                    app:icon="@drawable/ic_add"
+                    app:iconTint="@color/white"
+                    style="@style/Widget.Material3.Button" />
                     
             </androidx.appcompat.widget.Toolbar>
 
@@ -64,25 +72,62 @@
                 android:layout_gravity="center"
                 android:visibility="gone" />
 
+            <!-- Empty State - Seleccionar Perfil Comercial -->
+            <LinearLayout
+                android:id="@+id/ll_empty_select_profile"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:padding="32dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="120dp"
+                    android:layout_height="120dp"
+                    android:src="@drawable/ic_storefront"
+                    android:alpha="0.3"
+                    android:contentDescription="Empty state" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="24dp"
+                    android:text="No hay perfil comercial seleccionado"
+                    android:textSize="20sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/colorTextPrimary"
+                    android:fontFamily="sans-serif-medium" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Selecciona un perfil comercial para ver y gestionar tus productos"
+                    android:textSize="16sp"
+                    android:textColor="@color/colorTextSecondary"
+                    android:fontFamily="sans-serif"
+                    android:gravity="center" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_select_profile"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="24dp"
+                    android:text="Elegir Perfil Comercial"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:minWidth="200dp"
+                    android:minHeight="56dp"
+                    style="@style/Widget.Material3.Button"
+                    android:fontFamily="sans-serif-medium" />
+
+            </LinearLayout>
+
         </FrameLayout>
 
     </LinearLayout>
 
-    <!-- FAB for adding products -->
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/fab_add_product"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|end"
-        android:layout_margin="16dp"
-        android:layout_marginBottom="80dp"
-        android:src="@android:drawable/ic_input_add"
-        android:elevation="8dp"
-        android:clickable="true"
-        android:focusable="true"
-        app:backgroundTint="@color/colorAccent"
-        app:tint="@color/white"
-        app:elevation="8dp"
-        android:visibility="gone" />
+    <!-- FAB removed - using toolbar button instead -->
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

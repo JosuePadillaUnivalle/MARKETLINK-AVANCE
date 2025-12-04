@@ -133,17 +133,26 @@ public class LoginFragment extends Fragment {
                 // Verificar que el fragment esté adjunto antes de mostrar el error
                 if (isAdded() && getContext() != null) {
                     String errorMsg = "Error de conexión";
-                    if (t.getMessage() != null) {
-                        if (t.getMessage().contains("Unable to resolve host")) {
-                            errorMsg = "Sin conexión a internet";
-                        } else if (t.getMessage().contains("timeout")) {
-                            errorMsg = "Tiempo de espera agotado. El servidor no responde";
+                    if (t != null) {
+                        String message = t.getMessage();
+                        if (message != null) {
+                            if (message.contains("Unable to resolve host") || message.contains("No address associated with hostname")) {
+                                errorMsg = "Sin conexión a internet. Verifica tu conexión";
+                            } else if (message.contains("timeout") || message.contains("SocketTimeoutException")) {
+                                errorMsg = "El servidor está tardando mucho en responder. Intenta nuevamente";
+                            } else if (message.contains("Connection refused") || message.contains("Failed to connect")) {
+                                errorMsg = "No se pudo conectar al servidor. Verifica tu conexión";
+                            } else if (message.contains("SSL") || message.contains("certificate")) {
+                                errorMsg = "Error de seguridad en la conexión";
+                            } else {
+                                errorMsg = "Error de conexión: " + message;
+                            }
                         } else {
-                            errorMsg = "Error: " + t.getMessage();
+                            errorMsg = "Error desconocido de conexión";
                         }
                     }
                     Toast.makeText(getContext(), errorMsg, Toast.LENGTH_LONG).show();
-                    android.util.Log.e("LoginFragment", "Login connection error: " + t.getMessage(), t);
+                    android.util.Log.e("LoginFragment", "Login connection error: " + (t != null ? t.getMessage() : "Unknown"), t);
                 }
             }
         });

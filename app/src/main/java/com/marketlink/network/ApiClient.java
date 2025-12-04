@@ -11,6 +11,7 @@ import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
 
 import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 
 public class ApiClient {
     private static final String BASE_URL = "https://expandebo-backend.onrender.com/";
@@ -24,6 +25,17 @@ public class ApiClient {
     public static Retrofit getClient() {
         if (retrofit == null) {
             OkHttpClient.Builder httpClient = new OkHttpClient.Builder();
+            
+            // Configurar timeouts más largos para servidores en la nube (como Render.com)
+            // Connect timeout: tiempo máximo para establecer conexión
+            httpClient.connectTimeout(30, TimeUnit.SECONDS);
+            // Read timeout: tiempo máximo para leer datos del servidor
+            httpClient.readTimeout(60, TimeUnit.SECONDS);
+            // Write timeout: tiempo máximo para escribir datos al servidor
+            httpClient.writeTimeout(60, TimeUnit.SECONDS);
+            
+            // Habilitar reintentos automáticos para errores de red
+            httpClient.retryOnConnectionFailure(true);
             
             // Add interceptor for JWT token
             httpClient.addInterceptor(new Interceptor() {
